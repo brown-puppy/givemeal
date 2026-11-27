@@ -166,6 +166,27 @@ def check_timings(user_dir: Path):
         err(rel, "형식 오류 — 손으로 고치지 말고 삭제하면 Actions가 다시 생성함")
 
 
+def check_trips():
+    """trips/<id>.enc.json: 암호화된 개인 페이지 (레포 주인 전용). 평문이 새지 않았는지 확인."""
+    d = ROOT / "trips"
+    if not d.exists():
+        return
+    for f in sorted(d.iterdir()):
+        rel = f"trips/{f.name}"
+        m = re.fullmatch(r"([a-z][a-z0-9_-]{1,19})\.enc\.json", f.name)
+        if not m:
+            err(rel, "trips/ 에는 <id>.enc.json 만 허용 (평문 html 금지)")
+            continue
+        if (USERS_DIR / m.group(1)).exists():
+            err(rel, f"아이디 '{m.group(1)}'가 스크립트 사용자와 겹침")
+        try:
+            t = json.loads(f.read_text(encoding="utf-8"))
+            assert set(t) >= {"v", "iter", "salt", "iv", "ct"} and isinstance(t["ct"], str)
+            assert "<" not in t["ct"]
+        except Exception:  # noqa: BLE001
+            err(rel, "암호화 파일 형식 오류 — scripts/encrypt_page.py 로 다시 생성")
+
+
 def check_audio(users, used):
     if not AUDIO_DIR.exists():
         return
@@ -208,6 +229,8 @@ def main():
         used |= check_user(d)
         check_timings(d)
     check_audio(only, used)
+    if not only:
+        check_trips()
     for line in warns + errors:
         print(line)
     print(f"\n검사한 사용자: {', '.join(sorted(users)) or '-'}")

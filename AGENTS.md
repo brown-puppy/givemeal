@@ -41,6 +41,7 @@ audio/<id>/*.mp3 | *.m4a
 | `AGENTS.md`, `CLAUDE.md`, `README.md`, `scripts/`, `.github/` | 규칙·검사 체계. owner 요청일 때만 |
 | `data/users/_template/` | 예약된 템플릿 |
 | `data/users/*/timings.json` | Actions가 자동 생성. 손으로 만들거나 고치지 않는다 (§5-1) |
+| `trips/`, `trip.html`, `scripts/encrypt_page.py` | 레포 주인의 암호화된 개인 페이지. 읽기·복호화·수정·삭제 금지 |
 | git 히스토리 | `push --force`, `rebase` 후 강제 push, 히스토리 재작성 금지 |
 
 사용자가 앱 기능 추가/변경을 원하면 **코드를 고치지 말고** "레포 주인(brown-puppy)에게 요청해야 한다"고 안내한다.
@@ -52,7 +53,7 @@ audio/<id>/*.mp3 | *.m4a
 1. **최신화**: `git pull --rebase origin main` (클론이 없으면 `git clone https://github.com/brown-puppy/givemeal`)
 2. **아이디 확정**: 사용자에게 아이디를 받는다. 모르면 반드시 물어본다. 추측 금지.
    - 형식: 영문 소문자로 시작, `[a-z0-9_-]` 2~20자 (예: `minji`, `kim_92`). 대문자·한글·공백 불가.
-   - `_template`은 예약어.
+   - `_template`은 예약어. `trips/<id>.enc.json`에 있는 아이디도 사용 불가(로그인 시 개인 페이지로 연결됨).
    - **이미 있는 폴더인데 그 사용자 본인인지 불확실하면 물어본다.** 남의 아이디를 덮어쓰면 안 된다.
 3. **신규 사용자면**: `data/users/<id>/scripts.json`을 `data/users/_template/scripts.json` 구조로 만들되, 템플릿의 예시 항목은 지우고 사용자 콘텐츠만 넣는다. `audio/<id>/` 폴더 생성.
 4. **콘텐츠 반영**: §3 스키마, §4 작성 규칙에 맞춰 편집.

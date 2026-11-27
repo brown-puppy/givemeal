@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>…</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:14px system-ui,sans-serif;color:#888;background:#fff}</style>
+</head>
+<body>
+<p id="msg">여는 중…</p>
+<script>
+// 암호화된 개인 페이지 열기: 로그인 때 저장한 세션(아이디+비번)으로 trips/<id>.enc.json 을 복호화해서 이 문서를 통째로 교체.
+// 전역 변수를 남기지 않게 IIFE 안에서만 동작 (교체된 페이지의 스크립트와 이름 충돌 방지).
+(function () {
+  var KEY = "opic.trip";
+  var home = function () { location.replace("./"); };
+  var unb64 = function (s) { return decodeURIComponent(escape(atob(s))); };
+  var bytes = function (s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); };
+  var sess;
+  try { sess = JSON.parse(unb64(localStorage.getItem(KEY) || "")); } catch (e) { return home(); }
+  if (!sess || !sess.u || !sess.p) return home();
+  fetch("trips/" + encodeURIComponent(sess.u) + ".enc.json", { cache: "no-cache" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (enc) {
+      return crypto.subtle.importKey("raw", new TextEncoder().encode(sess.p), "PBKDF2", false, ["deriveKey"])
+        .then(function (base) {
+          return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: bytes(enc.salt), iterations: enc.iter },
+            base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+        })
+        .then(function (key) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(enc.iv) }, key, bytes(enc.ct)); });
+    })
+    .then(function (buf) {
+      var html = new TextDecoder().decode(buf);
+      var out = '<button id="__trip_out" type="button" style="position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;border:1px solid #e2e8f1;background:rgba(255,255,255,.92);color:#64708a;border-radius:999px;padding:6px 12px;font:600 12px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer">로그아웃</button>'
+        + '<script>document.getElementById("__trip_out").onclick=function(){try{localStorage.removeItem("' + KEY + '")}catch(e){}location.replace("./")};<\/script>';
+      var i = html.lastIndexOf("</body>");
+      html = i >= 0 ? html.slice(0, i) + out + html.slice(i) : html + out;
+      document.open(); document.write(html); document.close();
+    })
+    .catch(function () {
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      document.getElementById("msg").textContent = "열 수 없어요. 다시 로그인해주세요.";
+      setTimeout(home, 1500);
+    });
+})();
+</script>
+</body>
+</html>

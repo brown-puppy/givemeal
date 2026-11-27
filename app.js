@@ -685,6 +685,25 @@ const Auth = {
   logout() { try { localStorage.removeItem(SES_KEY); } catch (e) {} }
 };
 
+/* ---------- 암호화된 개인 페이지 (trips/<id>.enc.json, scripts/encrypt_page.py 로 생성) ---------- */
+const TRIP_KEY = "opic.trip";
+const unb64bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function tryTrip(u, p) {
+  // 반환: null = 해당 없음(일반 로그인 진행), true = 열림, false = 비번 틀림
+  let enc;
+  try { const r = await fetch(`trips/${encodeURIComponent(u)}.enc.json`, { cache: "no-cache" }); if (!r.ok) return null; enc = await r.json(); }
+  catch (e) { return null; }
+  try {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(p), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: unb64bytes(enc.salt), iterations: enc.iter },
+      base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64bytes(enc.iv) }, key, unb64bytes(enc.ct));
+  } catch (e) { return false; }
+  store.set(TRIP_KEY, b64e(JSON.stringify({ u, p })));
+  location.href = "trip.html";
+  return true;
+}
+
 let authMode = "login";
 function setAuthMode(m) {
   authMode = m;
@@ -701,6 +720,9 @@ $("#auth-form").addEventListener("submit", async e => {
   const err = m => { $("#a-err").textContent = m; };
   if (!/^[a-z][a-z0-9_-]{1,19}$/.test(u)) return err("아이디는 영문 소문자로 시작, 소문자·숫자·_·- 2~20자");
   if (!p) return err("비밀번호를 입력해주세요");
+  const trip = await tryTrip(u, p);
+  if (trip === false) return err("비밀번호가 맞지 않아요");
+  if (trip) return;
   let r;
   if (authMode === "signup") {
     if (p !== $("#a-pass2").value) return err("비밀번호가 서로 달라요");
@@ -773,7 +795,7 @@ async function loadUser() {
   if (loadError === "fail") $("#list").innerHTML = '<div class="empty">스크립트를 불러오지 못했어요<small>인터넷 연결을 확인해주세요</small></div>';
   route();
 }
-loadUser();
+if (store.get(TRIP_KEY, "")) location.replace("trip.html"); else loadUser();
 
 if ("serviceWorker" in navigator) {
   // 새 서비스워커가 페이지를 넘겨받으면(=새 버전 배포) 한 번 새로고침해서 최신 코드로 전환
